@@ -1,0 +1,129 @@
+@startuml
+title Class Diagram - IoT Security System (Full Stack)
+skinparam classAttributeIconSize 0
+
+' --- PENYESUAIAN TAMPILAN AGAR RAPI ---
+' Polyline lebih baik menangani label panjang daripada Ortho
+skinparam linetype polyline 
+' Memberi jarak horizontal antar kotak
+skinparam nodesep 120 
+' Memberi jarak vertikal antar package
+skinparam ranksep 150 
+skinparam packageStyle rectangle
+
+package "Frontend (React.js)" {
+    class "App" as App <<Main Component>> {
+        - user : Object
+        - loading : Boolean
+        + useEffect()
+        + handleLogin(userData)
+        + handleLogout()
+        + updateDeviceStatus(status)
+        + render()
+    }
+
+    class "Auth" as Auth <<Component>> {
+        - isRegister : Boolean
+        - formData : Object
+        + handleChange()
+        + handleSubmit() : axios.post
+        + render()
+    }
+
+    class "AdminDashboard" as AdminDash <<Component>> {
+        - activeTab : String
+        - dataList : Array
+        - newUser : Object
+        + fetchData(type) : axios.get
+        + handleDeleteUser(id) : axios.delete
+        + handleCreateUser() : axios.post
+        + renderUsers()
+        + renderDevices()
+        + renderLogs()
+    }
+
+    class "Dashboard" as UserDash <<Component>> {
+        - logs : Array
+        - deviceStatus : String
+        + fetchLogs()
+        + armSystem()
+        + disarmSystem()
+    }
+}
+
+package "Backend (Node.js/Express)" {
+    class "AuthController" <<Controller>> {
+        + register(req, res)
+        + login(req, res)
+        + createUserByAdmin(req, res)
+        + getAllUsers(req, res)
+        + deleteUser(req, res)
+    }
+
+    class "MotionController" <<Controller>> {
+        + detectMotion(req, res)
+        + getLogs(req, res)
+        + getAllLogsAdmin(req, res)
+        + getAllDevices(req, res)
+        + getDeviceStatus(req, res)
+        + updateDeviceStatus(req, res)
+    }
+}
+
+package "Database Models (MySQL Tables)" {
+    class "User" <<Entity>> {
+        + id_user : Integer <<PK>>
+        + nama : String
+        + email : String
+        + password : String (Hash)
+        + role : ENUM('admin', 'user')
+        + created_at : Timestamp
+    }
+
+    class "Device" <<Entity>> {
+        + id : Integer <<PK>>
+        + device_name : String
+        + location : String
+        + status : ENUM('offline', 'standby', 'armed')
+        + last_active : Timestamp
+    }
+
+    class "MotionLog" <<Entity>> {
+        + id : Integer <<PK>>
+        + device_id : Integer <<FK>>
+        + detected_at : Timestamp
+        + is_notified : Boolean
+    }
+}
+
+' --- HUBUNGAN ANTAR CLASS ---
+
+' Frontend Relationships
+' Menggunakan panah Composition
+App *-- Auth : Renders >
+App *-- AdminDash : Renders >
+App *-- UserDash : Renders >
+
+' Frontend to Backend (Via HTTP - Conceptual)
+' Menambah titik (....>) untuk memperpanjang garis agar tulisan muat
+Auth ....> AuthController : HTTP POST /login
+AdminDash ....> AuthController : HTTP GET/POST/DELETE
+UserDash ....> MotionController : HTTP GET /motion-logs
+
+' Backend to Models
+AuthController ..> User : CRUD Operations
+MotionController ..> Device : Read/Update Status
+MotionController ..> MotionLog : Create/Read Logs
+
+' Entity Relationships
+' Menggunakan arah (down/up) jika perlu, tapi biarkan otomatis dengan ranksep
+Device "1" -- "0..*" MotionLog : Has >
+User "1" -- "0..*" Device : Monitors >
+
+note bottom of MotionController
+  Controller ini juga menangani
+  logika pengiriman notifikasi
+  ke Telegram API.
+end note
+
+@enduml

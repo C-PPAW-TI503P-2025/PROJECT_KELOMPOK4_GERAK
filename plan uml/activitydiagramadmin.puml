@@ -1,0 +1,84 @@
+@startuml
+title Activity Diagram - Alur ADMIN (Manajemen Sistem)
+skinparam style strictuml
+
+|Admin|
+start
+:Buka Halaman Web;
+:Input Email & Password;
+:Klik Login;
+
+|Web System (Backend)|
+:Validasi Kredensial;
+if (Login Valid?) then (Ya)
+    :Cek Role;
+    if (Role == Admin?) then (Ya)
+        :Buat Sesi Admin;
+        :Tampilkan Admin Panel;
+    else (Bukan Admin)
+        :Redirect ke User Dashboard;
+        stop
+    endif
+else (Tidak)
+    :Tampilkan Error;
+    stop
+endif
+
+|Admin|
+repeat
+    :Pilih Menu Dashboard;
+    
+    fork
+        ' --- MENU 1: USER MANAGEMENT ---
+        -> **Menu Users**;
+        :Lihat Daftar User;
+        if (Action?) then (Tambah User)
+            :Input Nama, Email, Pass, Role;
+            :Klik Simpan;
+            |Web System (Backend)|
+            :Validasi Email (Duplikat?);
+            :Insert ke Tabel Users;
+            |Admin|
+        elseif (Hapus User)
+            :Pilih User ID;
+            :Konfirmasi Hapus;
+            |Web System (Backend)|
+            :Delete dari Tabel Users;
+            |Admin|
+        else (View Only)
+        endif
+        
+    fork again
+        ' --- MENU 2: IOT DEVICES ---
+        -> **Menu Devices**;
+        :Lihat Status Semua Alat;
+        note right
+          Admin hanya melihat status,
+          tidak mengubahnya (Arm/Disarm)
+          agar privasi user terjaga.
+        end note
+        
+    fork again
+        ' --- MENU 3: SYSTEM LOGS ---
+        -> **Menu Logs**;
+        :Lihat Semua History Gerakan;
+        :Filter Log (Berdasarkan Waktu);
+    end fork
+    
+|Admin|
+repeat while (Masih ingin mengelola?)
+
+:Klik Tombol Logout;
+
+|Web System (Backend)|
+:Hapus Sesi Admin;
+note right
+  Logout Admin **TIDAK** mengubah
+  status alat menjadi Offline.
+  Keamanan tetap berjalan sesuai
+  settingan User penghuni.
+end note
+:Redirect ke Halaman Login;
+
+stop
+@enduml

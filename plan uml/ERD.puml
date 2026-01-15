@@ -1,0 +1,68 @@
+@startuml
+title Entity Relationship Diagram (ERD)
+title Database Schema: iot_security_db
+
+' Menyembunyikan ikon class agar terlihat seperti tabel database
+hide circle
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+
+' ==========================================
+' 1. TABEL USERS
+' ==========================================
+entity "users" as User {
+  *ID_User : INT(11) <<PK>>
+  --
+  nama : VARCHAR(100)
+  email : VARCHAR(100) <<Unique>>
+  password : VARCHAR(255)
+  created_at : TIMESTAMP
+  ' Kolom ini hasil ALTER TABLE terakhir
+  role : ENUM('admin', 'user')
+}
+
+' ==========================================
+' 2. TABEL DEVICES
+' ==========================================
+entity "devices" as Device {
+  *id : INT(11) <<PK>>
+  --
+  device_name : VARCHAR(50)
+  location : VARCHAR(100)
+  created_at : DATETIME
+  ' Status sesuai update terakhir
+  status : ENUM('offline', 'standby', 'armed')
+}
+
+' ==========================================
+' 3. TABEL MOTION LOGS
+' ==========================================
+entity "motion_logs" as Log {
+  *id : INT(11) <<PK>>
+  --
+  *device_id : INT(11) <<FK>>
+  detected_at : DATETIME
+  value : INT(11)
+  is_notified : TINYINT(1)
+}
+
+' ==========================================
+' HUBUNGAN / RELASI
+' ==========================================
+
+' 1. Relasi Fisik (Ada Foreign Key di SQL)
+' Satu Device bisa memiliki banyak Log history
+Device ||..o{ Log : "Generate Logs\n(1 to Many)"
+
+' 2. Relasi Logika (Tidak ada Foreign Key di SQL)
+' User mengontrol Device lewat Aplikasi (Node.js)
+User ..> Device : "Controls\n(Via App Logic)"
+
+' Catatan Kaki untuk memperjelas
+note bottom of User
+  Tabel 'users' tidak memiliki Foreign Key ke 'devices'
+  karena sistem ini didesain untuk "Single Home".
+  Semua Admin berhak akses semua Device.
+end note
+
+@enduml

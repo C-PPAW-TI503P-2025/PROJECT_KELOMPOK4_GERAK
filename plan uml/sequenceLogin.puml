@@ -1,0 +1,68 @@
+@startuml
+autonumber
+title Sequence Diagram - Login System
+
+actor "User / Admin" as U
+participant "Frontend (React)" as FE
+participant "Backend (Node.js)" as BE
+database "MySQL DB" as DB
+
+== Proses Autentikasi ==
+U -> FE : Input Email & Password
+U -> FE : Klik Tombol "Masuk"
+activate FE
+
+FE -> BE : POST /api/login\n{email, password}
+activate BE
+
+BE -> DB : SELECT * FROM users WHERE email = ?
+activate DB
+DB --> BE : User Data (Password Hash, Role)
+deactivate DB
+
+alt User Tidak Ditemukan
+    BE --> FE : 404 Not Found
+    FE -> U : Alert "User tidak ditemukan"
+else User Ditemukan
+    BE -> BE : Compare Password (Bcrypt)
+    
+    alt Password Salah
+        BE --> FE : 400 Bad Request ("Password Salah")
+        FE -> U : Alert "Password Salah"
+    else Password Benar
+        BE --> FE : 200 OK (User Data + Role)
+        deactivate BE
+        
+        FE -> FE : Simpan Session (sessionStorage)
+        
+        == Logika Pengecekan Role ==
+        alt Role == 'user'
+            note right of FE
+                User Biasa Login:
+                Ubah status alat ke 'Standby'
+                agar alarm tidak berbunyi.
+            end note
+            FE -> BE : POST /api/device/update\n{status: 'standby'}
+            activate BE
+            BE -> DB : UPDATE devices SET status='standby'
+            activate DB
+            DB --> BE : Success
+            deactivate DB
+            BE --> FE : Status Updated
+            deactivate BE
+            FE -> FE : Redirect ke User Dashboard
+        else Role == 'admin'
+            note right of FE
+                Admin Login:
+                Hanya memantau, jangan ubah
+                status keamanan rumah.
+            end note
+            FE -> FE : Redirect ke Admin Panel
+        end
+        
+        FE -> U : Tampilkan Dashboard
+    end
+end
+
+deactivate FE
+@enduml

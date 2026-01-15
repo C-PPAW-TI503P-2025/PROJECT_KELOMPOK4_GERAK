@@ -1,0 +1,179 @@
+@startuml
+title Sequence Diagram System - IoT Security Full Cycle
+autonumber
+skinparam style strictuml
+skinparam responseMessageBelowArrow true
+
+' --- DEFINISI PARTISIPAN (KOMPONEN) ---
+box "User Environment" #f9f9f9
+    actor "User (HP/Laptop)" as User
+    participant "Telegram App" as TeleApp
+end box
+
+box "Web System (Software)" #e1f5fe
+    participant "Frontend (React)" as FE
+    participant "Backend (Node.js)" as BE
+    database "MySQL DB" as DB
+end box
+
+box "Hardware Environment" #e8f5e9
+    participant "ESP32 Controller" as ESP
+    participant "PIR Sensor" as PIR
+    participant "Buzzer" as Buzz
+end box
+
+box "External Services" #fff3e0
+    participant "Telegram API" as TeleAPI
+end box
+
+' ==========================================
+' PHASE 1: LOGIN & INISIALISASI
+' ==========================================
+== Phase 1: Login & System Wake Up ==
+
+User -> FE : Input Login & Click "Masuk"
+activate FE
+FE -> BE : POST /api/login
+activate BE
+
+BE -> DB : Validate Credentials
+activate DB
+DB --> BE : User Valid (Role: User)
+deactivate DB
+
+note right of BE
+  User Login memicu perubahan status
+  dari 'Offline' menjadi 'Standby'
+end note
+
+BE -> DB : UPDATE devices SET status='standby'
+activate DB
+DB --> BE : Success
+deactivate DB
+
+BE --> FE : Login Success + Token
+deactivate BE
+FE --> User : Show Dashboard
+deactivate FE
+
+' ==========================================
+' PHASE 2: HARDWARE SYNC (POLLING LOOP)
+' ==========================================
+== Phase 2: Hardware Synchronization ==
+
+loop Every 2 Seconds (Polling)
+    ESP -> BE : GET /api/device/1/status
+    activate ESP
+    activate BE
+    BE -> DB : SELECT status
+    activate DB
+    DB --> BE : return 'standby'
+    deactivate DB
+    BE --> ESP : { status: "standby" }
+    deactivate BE
+    
+    ESP -> ESP : Matikan Buzzer & Sensor (Idle)
+    deactivate ESP
+end
+
+' ==========================================
+' PHASE 3: AKTIVASI KEAMANAN (ARMING)
+' ==========================================
+== Phase 3: User Activates Security (ARM) ==
+
+User -> FE : Click Tombol "ARM SYSTEM"
+activate FE
+FE -> BE : POST /device/update {status: 'armed'}
+activate BE
+BE -> DB : UPDATE devices SET status='armed'
+activate DB
+DB --> BE : Success
+deactivate DB
+BE --> FE : Updated
+deactivate BE
+FE --> User : Status Changed to "ARMED"
+deactivate FE
+
+' ESP32 Syncs again and sees ARMED status
+ESP -> BE : GET /api/device/1/status
+activate ESP
+activate BE
+BE --> ESP : { status: "armed" }
+deactivate BE
+ESP -> ESP : Aktifkan Sensor PIR (Waspada)
+deactivate ESP
+
+' ==========================================
+' PHASE 4: DETEKSI INTRUSI & NOTIFIKASI
+' ==========================================
+== Phase 4: Intrusion Detection & Alert ==
+
+PIR -> ESP : Signal HIGH (Gerakan Terdeteksi!)
+activate ESP
+
+alt System is ARMED
+    ESP -> Buzz : Power ON (Alarm Bunyi)
+    activate Buzz
+    
+    ESP -> BE : POST /api/motion {device_id: 1}
+    activate BE
+    
+    ' 1. Simpan Log
+    BE -> DB : INSERT INTO motion_logs
+    activate DB
+    DB --> BE : Log Saved
+    deactivate DB
+    
+    ' 2. Kirim Notifikasi
+    BE -> TeleAPI : HTTPS POST (Send Message)
+    activate TeleAPI
+    TeleAPI --> TeleApp : Push Notification "⚠️ MALING!"
+    TeleApp --> User : Pop-up Alert di HP
+    deactivate TeleApp
+    TeleAPI --> BE : Message Sent
+    deactivate TeleAPI
+    
+    BE --> ESP : 200 OK
+    deactivate BE
+    
+    ESP -> Buzz : Power OFF (Setelah Delay)
+    deactivate Buzz
+else System is STANDBY/OFFLINE
+    ESP -> ESP : Ignore Signal
+end
+
+deactivate ESP
+
+' ==========================================
+' PHASE 5: LOGOUT & SHUTDOWN
+' ==========================================
+== Phase 5: Logout & System Shutdown ==
+
+User -> FE : Click "Logout"
+activate FE
+FE -> BE : Request Logout logic
+activate BE
+
+note right of BE
+  Logout mengembalikan sistem ke 'Offline'
+  agar aman saat ditinggalkan.
+end note
+
+BE -> DB : UPDATE devices SET status='offline'
+activate DB
+DB --> BE : Success
+deactivate DB
+
+BE --> FE : Session Cleared
+deactivate BE
+FE --> User : Redirect to Login Page
+deactivate FE
+
+' ESP32 Syncs and sees OFFLINE
+ESP -> BE : GET /api/device/1/status
+activate BE
+BE --> ESP : { status: "offline" }
+deactivate BE
+ESP -> ESP : Matikan Semua Modul (Sleep)
+
+@enduml

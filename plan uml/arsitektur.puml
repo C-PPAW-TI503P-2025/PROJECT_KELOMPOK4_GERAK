@@ -1,0 +1,50 @@
+@startuml
+title Deployment Diagram - IoT Security System Architecture
+skinparam linetype ortho
+
+node "End User Devices" {
+    agent "Laptop/PC\n(Browser)" as Browser
+    agent "Smartphone\n(Telegram App)" as HP
+}
+
+node "IoT Hardware Environment" {
+    component "ESP32 Board" as ESP32
+    component "PIR Sensor" as PIR
+    component "Buzzer" as Buzzer
+    
+    PIR --> ESP32 : Digital Signal
+    ESP32 --> Buzzer : PWM/Digital Out
+}
+
+cloud "Internet / Network" as Net {
+}
+
+node "Server Environment (Localhost/Cloud)" {
+    component "Node.js Backend\n(Express Framework)" as Backend
+    database "MySQL Database" as DB
+}
+
+cloud "External Services" {
+    component "Telegram API" as TeleAPI
+}
+
+' --- Connections ---
+
+' Hardware to Server
+ESP32 -down-> Net : Wi-Fi
+Net -down-> Backend : HTTP Request\n(POST /motion, GET /status)
+
+' User to Server
+Browser -down-> Net
+Net -down-> Backend : HTTP Request\n(React Frontend Fetch)
+
+' Backend Internal
+Backend -right-> DB : SQL Query\n(Sequelize ORM)
+
+' Backend to Telegram
+Backend -up-> TeleAPI : HTTPS Request\n(Send Message)
+
+' Telegram to User
+TeleAPI ..> HP : Push Notification
+
+@enduml

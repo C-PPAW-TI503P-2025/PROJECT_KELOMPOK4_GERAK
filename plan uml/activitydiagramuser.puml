@@ -1,0 +1,103 @@
+@startuml
+title Activity Diagram - User (Wajib Login Web Dahulu)
+skinparam style strictuml
+skinparam activity {
+    BackgroundColor<<Web>> #E1F5FE
+    BackgroundColor<<Tele>> #FFF3E0
+    BorderColor #333
+}
+
+|User (Penghuni)|
+start
+note right
+  Kondisi Awal:
+  Sistem OFFLINE (Mati)
+end note
+
+' --- FASE 1: WAJIB LOGIN ---
+partition "Step 1: Authentication" {
+    :Buka Halaman Login Web;
+    :Input Email & Password;
+    :Klik Login;
+}
+
+|Web System (Backend)|
+:Validasi Akun User;
+if (Valid?) then (Tidak)
+    :Tampilkan Error;
+    stop
+else (Ya)
+    :Buat Sesi Login;
+    :Update Database Status = **"Standby"**;
+    note right
+      Sistem "Bangun".
+      Sekarang siap menerima perintah.
+    end note
+endif
+
+' --- FASE 2: KONTROL (ARM/DISARM) ---
+|User (Penghuni)|
+partition "Step 2: Control System" {
+    :Masuk Dashboard User;
+    
+    repeat
+    :Lihat Status Saat Ini;
+    
+    if (Pilih Metode Kontrol?) then (VIA WEB)
+        if (Klik Tombol?) then (ARM)
+            :Request Mode **ARMED**;
+        else (DISARM)
+            :Request Mode **STANDBY**;
+        endif
+    else (VIA TELEGRAM)
+        if (Chat Command?) then (/arm)
+            :Kirim **/arm**;
+        else (/disarm)
+            :Kirim **/disarm**;
+        endif
+    endif
+    
+    |Web System (Backend)|
+    :Terima Request Perubahan;
+    :Update Database Status;
+    
+    ' --- FASE 3: HARDWARE RESPONSE ---
+    |ESP32 (Hardware)|
+    :Polling Status (Tiap 2 Detik);
+    :Baca Status Terbaru;
+    
+    if (Status == ARMED?) then (Ya)
+        :Nyalakan Sensor PIR;
+        :Mode **WASPADA** (Siap Deteksi);
+        if (Ada Gerakan?) then (Ya)
+            :Bunyikan Alarm;
+            :Kirim Notifikasi ke Server;
+        endif
+    elseif (Status == STANDBY?) then (Ya)
+        :Matikan Alarm;
+        :Mode **SIAGA** (Sensor Aktif tapi Silent);
+    endif
+    
+    |User (Penghuni)|
+    :Terima Feedback (Status Berubah);
+    
+    repeat while (Ingin Mengubah Lagi?)
+}
+
+' --- FASE 4: LOGOUT ---
+:Klik Tombol Logout;
+
+|Web System (Backend)|
+:Hapus Sesi Login;
+:Update Database Status = **"Offline"**;
+
+|ESP32 (Hardware)|
+:Polling Status -> Terbaca **OFFLINE**;
+:Matikan Semua Sensor & Buzzer;
+note right
+  Sistem kembali tidur.
+  Tidak bisa di-Arm sampai Login lagi.
+end note
+
+stop
+@enduml

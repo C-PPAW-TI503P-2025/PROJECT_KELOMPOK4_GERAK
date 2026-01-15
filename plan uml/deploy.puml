@@ -1,0 +1,67 @@
+@startuml
+title Deployment Diagram - IoT Security System
+skinparam linetype ortho
+
+' --- NODE: CLIENT SIDE ---
+node "User Device (PC/Laptop)" as UserNode {
+    component "Web Browser\n(Google Chrome / Edge)" as Browser {
+        artifact "React Application\n(Frontend Build)" as ReactApp
+    }
+}
+
+node "User Device (Smartphone)" as HPNode {
+    component "Telegram App" as TeleApp
+}
+
+' --- NODE: HARDWARE SIDE ---
+node "IoT Microcontroller\n(ESP32 DevKit V1)" as ESPNode {
+    artifact "Arduino Firmware\n(.ino sketch)" as Firmware
+    component "Wi-Fi Module" as Wifi
+    component "PIR Sensor\n(GPIO Input)" as PIR
+    component "Buzzer\n(GPIO Output)" as Buzzer
+    
+    Firmware ..> Wifi : Controls
+    Firmware ..> PIR : Reads
+    Firmware ..> Buzzer : Writes
+}
+
+' --- NODE: SERVER SIDE ---
+node "Application Server\n(Localhost / Cloud VM)" as ServerNode {
+    node "Node.js Runtime Environment" {
+        artifact "Backend API Service\n(Express.js)" as BackendApp
+        artifact "Auth Module" as Auth
+        artifact "IoT Controller" as IoT
+        
+        BackendApp *-- Auth
+        BackendApp *-- IoT
+    }
+    
+    node "Database Server\n(MySQL 8.0)" {
+        database "SecurityDB" as DB
+    }
+}
+
+' --- NODE: EXTERNAL SERVICES ---
+cloud "Telegram Cloud Server" as TeleCloud {
+    component "Bot API" as BotAPI
+}
+
+' --- COMMUNICATION LINKS ---
+
+' 1. User to Server
+ReactApp --> BackendApp : HTTP/JSON (REST API)\nPort: 3000
+ReactApp ..> UserNode : Renders UI
+
+' 2. ESP32 to Server
+Wifi --> BackendApp : HTTP POST /motion\nHTTP GET /status
+
+' 3. Backend to DB
+BackendApp --> DB : TCP/IP (Port: 3306)\nSequelize ORM
+
+' 4. Backend to Telegram
+BackendApp --> BotAPI : HTTPS (Webhook/Post)
+
+' 5. Telegram to User
+BotAPI --> TeleApp : Push Notification
+
+@enduml

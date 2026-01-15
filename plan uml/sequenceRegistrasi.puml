@@ -1,0 +1,43 @@
+@startuml
+autonumber
+title Sequence Diagram - Registrasi User Baru
+
+actor "User" as U
+participant "Frontend (React)" as FE
+participant "Backend (Node.js)" as BE
+database "MySQL DB" as DB
+
+== Proses Input Data ==
+U -> FE : Isi Nama, Email, Password
+U -> FE : Klik Tombol "Daftar"
+activate FE
+
+FE -> FE : Validasi Input (Tidak boleh kosong)
+FE -> BE : POST /api/register\n{nama, email, password}
+activate BE
+
+== Validasi di Server ==
+BE -> DB : SELECT * FROM users WHERE email = ?
+activate DB
+DB --> BE : Hasil Query (User Found / Null)
+deactivate DB
+
+alt Email Sudah Terdaftar
+    BE --> FE : 400 Bad Request ("Email sudah ada!")
+    FE -> U : Tampilkan Alert Error
+else Email Belum Terdaftar
+    BE -> BE : Hash Password (Bcrypt)
+    BE -> DB : INSERT INTO users (nama, email, pass, role='user')
+    activate DB
+    DB --> BE : Success
+    deactivate DB
+    
+    BE --> FE : 200 OK ("Register Berhasil")
+    deactivate BE
+    
+    FE -> FE : Switch Mode ke Login View
+    FE -> U : Tampilkan Pesan Sukses
+end
+
+deactivate FE
+@enduml

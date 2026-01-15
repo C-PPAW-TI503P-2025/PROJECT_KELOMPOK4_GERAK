@@ -1,0 +1,100 @@
+@startuml
+title Integrated Flowchart - IoT Security System (Web & Hardware)
+skinparam linetype ortho
+skinparam Shadowing false
+skinparam style strictuml
+
+' --- WARNA PARTISI AGAR LEBIH JELAS ---
+skinparam partition {
+    BackgroundColor<<Web>> #E1F5FE
+    BackgroundColor<<ESP>> #E8F5E9
+    BorderColor Black
+}
+
+start
+
+fork
+    ' ==========================================
+    ' BAGIAN KIRI: SISTEM WEB & USER
+    ' ==========================================
+    partition "Web System Logic (Frontend & Backend)" <<Web>> {
+        :User Membuka Website;
+        :Input Login (Email & Password);
+        
+        if (User Valid?) then (Tidak)
+            :Tampilkan Error;
+            :Kembali ke Login;
+            stop
+        else (Ya)
+            if (Role == Admin?) then (Ya)
+                :Masuk **Admin Dashboard**;
+                :Admin Memantau User & Log;
+                
+                if (Klik Logout?) then (Ya)
+                    :Hapus Sesi;
+                    stop
+                endif
+            else (Tidak - User Biasa)
+                :Update DB: Status = **'standby'**;
+                :Masuk **User Dashboard**;
+                
+                repeat
+                    :User Melihat Status;
+                    if (Klik Tombol Kontrol?) then (Ya)
+                        if (Tombol ARM?) then (Ya)
+                            :Update DB: Status = **'armed'**;
+                            note left: Keamanan Aktif
+                        else (Tombol DISARM)
+                            :Update DB: Status = **'standby'**;
+                            note left: Keamanan Santai
+                        endif
+                    endif
+                repeat while (User Belum Logout)
+                
+                :User Klik Logout;
+                :Update DB: Status = **'offline'**;
+                :Hapus Sesi;
+                stop
+            endif
+        endif
+    }
+
+fork again
+
+    ' ==========================================
+    ' BAGIAN KANAN: HARDWARE ESP32
+    ' ==========================================
+    partition "ESP32 Hardware Logic" <<ESP>> {
+        :Power ON;
+        :Inisialisasi Serial & Sensor;
+        :Connect Wi-Fi;
+        
+        while (Power Masih Ada?) is (Looping)
+            :GET Request ke Server;
+            :Terima Status dari DB;
+            
+            if (Status == 'offline'?) then (Ya)
+                :Matikan Sensor;
+                :Matikan Buzzer;
+            elseif (Status == 'standby'?) then (Ya)
+                :Sensor Aktif (Tanpa Alarm);
+                :Matikan Buzzer;
+            else (Status == 'armed'?)
+                :Sensor Aktif (Siaga Penuh);
+                if (Gerakan Terdeteksi?) then (Ya)
+                    #Pink:Nyalakan **Buzzer**;
+                    :POST Data ke Server;
+                    :Server Kirim Telegram;
+                else (Tidak)
+                    :Matikan Buzzer;
+                endif
+            endif
+            
+            :Delay 2 Detik;
+        endwhile
+        stop
+    }
+
+end fork
+
+@enduml
